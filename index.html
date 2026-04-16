@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web制作 & マーケティング 100選 フラッシュカード</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .perspective-1000 { perspective: 1000px; }
+        .preserve-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        
+        .card-container {
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .card-flipped {
+            transform: rotateY(180deg);
+        }
+
+        body {
+            background: #f0f4f8;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        .category-pill {
+            transition: all 0.2s ease;
+        }
+        
+        .category-pill.active {
+            background-color: #2563eb;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        /* 完了済みカードのスタイル */
+        .completed-overlay {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(2px);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <div id="app" class="w-full max-w-2xl">
+        <!-- Header -->
+        <header class="text-center mb-6">
+            <h1 class="text-2xl font-bold text-slate-800 mb-2">Web制作 & マーケティング 100選</h1>
+            <p class="text-sm text-slate-600">効率よく基礎知識をマスターしよう</p>
+        </header>
+
+        <!-- Stats & Controls -->
+        <div class="flex justify-between items-center mb-4 bg-white p-3 rounded-xl shadow-sm">
+            <div class="text-sm font-medium text-slate-700">
+                進捗: <span id="progress-text">0 / 0</span>
+                <div class="w-32 h-2 bg-slate-200 rounded-full mt-1">
+                    <div id="progress-bar" class="h-full bg-blue-500 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="shuffleCards()" class="p-2 text-slate-600 hover:text-blue-600 transition" title="シャッフル">
+                    <i class="fas fa-random"></i>
+                </button>
+                <button onclick="resetProgress()" class="p-2 text-slate-600 hover:text-red-600 transition" title="リセット">
+                    <i class="fas fa-redo-alt"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Category Selector -->
+        <div id="categories" class="flex flex-wrap gap-2 mb-6 justify-center">
+            <!-- Dynamic Categories -->
+        </div>
+
+        <!-- Card Area -->
+        <div class="relative w-full aspect-[4/3] perspective-1000 mb-8" id="card-trigger">
+            <div id="main-card" class="card-container w-full h-full preserve-3d relative cursor-pointer">
+                <!-- Front -->
+                <div class="absolute inset-0 backface-hidden bg-white rounded-2xl shadow-xl flex flex-col p-8 items-center justify-center text-center border-t-4 border-blue-500">
+                    <span id="card-category" class="text-xs font-bold uppercase tracking-wider text-blue-500 mb-4 bg-blue-50 px-2 py-1 rounded">CATEGORY</span>
+                    <h2 id="card-question" class="text-xl md:text-2xl font-bold text-slate-800 leading-relaxed">質問を読み込んでいます...</h2>
+                    <p class="mt-6 text-sm text-slate-400 italic"><i class="fas fa-mouse-pointer mr-1"></i> クリックして回答を見る</p>
+                </div>
+                <!-- Back -->
+                <div class="absolute inset-0 backface-hidden rotate-y-180 bg-slate-800 rounded-2xl shadow-xl flex flex-col p-8 items-center justify-center text-center border-t-4 border-emerald-400">
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-4">ANSWER</span>
+                    <p id="card-answer" class="text-lg md:text-xl text-white leading-relaxed font-medium">回答を読み込んでいます...</p>
+                    <p class="mt-6 text-sm text-slate-400 italic">クリックして質問に戻る</p>
+                </div>
+            </div>
+            
+            <!-- Completion Overlay -->
+            <div id="completion-view" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center bg-white/90 rounded-2xl text-center p-8">
+                <i class="fas fa-check-circle text-6xl text-emerald-500 mb-4"></i>
+                <h3 class="text-xl font-bold text-slate-800">お疲れ様でした！</h3>
+                <p class="text-slate-600 mt-2">このカテゴリーのすべてのカードを学習しました。</p>
+                <button onclick="resetCategoryProgress()" class="mt-6 px-6 py-2 bg-blue-600 text-white rounded-full hover:bg-blue-700 transition">
+                    もう一度学習する
+                </button>
+            </div>
+        </div>
+
+        <!-- Navigation Controls -->
+        <div class="flex items-center justify-between gap-4">
+            <button onclick="prevCard()" class="flex-1 py-4 bg-white rounded-xl shadow-sm text-slate-600 hover:bg-slate-50 transition flex items-center justify-center gap-2">
+                <i class="fas fa-chevron-left"></i> 前へ
+            </button>
+            
+            <button id="master-btn" onclick="toggleMastered()" class="px-6 py-4 bg-emerald-100 text-emerald-700 rounded-xl shadow-sm hover:bg-emerald-200 transition font-bold flex items-center gap-2">
+                <i id="master-icon" class="far fa-check-circle"></i> <span id="master-text">覚えた</span>
+            </button>
+
+            <button onclick="nextCard()" class="flex-1 py-4 bg-white rounded-xl shadow-sm text-slate-600 hover:bg-slate-50 transition flex items-center justify-center gap-2">
+                次へ <i class="fas fa-chevron-right"></i>
+            </button>
+        </div>
+        
+        <!-- Footer Info -->
+        <div class="mt-8 text-center text-xs text-slate-400">
+            <p>※ 「覚えた」ボタンを押すと、そのカードは完了済みとしてスキップされます。</p>
+        </div>
+    </div>
+
+    <script>
+        const cardData = [
+            // Category 1
+            { c: "Web制作の3大技術とCMS", q: "使いやすく魅力的なWebサイトを実現するために連携させる「3つの技術と1つの仕組み」とは何ですか？", a: "HTML・CSS・JavaScriptの3つの技術と、CMS（コンテンツ管理システム）という運用の仕組みです。" },
+            { c: "Web制作の3大技術とCMS", q: "HTMLがWebサイト制作において担う根本的な役割は何ですか？", a: "見出し、画像、リンクなどの「骨組み」を記述し、情報の順番や構造を定義する役割です。" },
+            { c: "Web制作の3大技術とCMS", q: "HTMLを作成する際、見た目以上に意識すべき「情報の質」に関するポイントは何ですか？", a: "その情報がどのような意味（見出し、段落など）を持っているかという「構造」と「中身」を正しく伝えることです。" },
+            { c: "Web制作の3大技術とCMS", q: "意味のある構造でHTMLを書くことがSEO（検索エンジン最適化）に有効な理由は何ですか？", a: "検索エンジンのロボットがサイトの中身を正しく理解し、適切な評価を下せるようになるためです。" },
+            { c: "Web制作の3大技術とCMS", q: "HTMLの構造化が「アクセシビリティ」に与える具体的な影響は何ですか？", a: "音声読み上げツールなどが情報の意味を正しく解釈でき、視覚に制限がある人にも正確に内容を届けられるようになります。" },
+            { c: "Web制作の3大技術とCMS", q: "CSSがHTMLに対して行う主な処理は何ですか？", a: "HTMLで作成した骨組みに対し、文字サイズ、色、レイアウト、フォントなどの「見た目」を整える処理です。" },
+            { c: "Web制作の3大技術とCMS", q: "1つのHTMLに対して異なるCSSを適用した場合、どのような変化が起きますか？", a: "記述された中身は変えずに、デザインや雰囲気、レイアウトを全く別のものに作り変えることができます。" },
+            { c: "Web制作の3大技術とCMS", q: "JavaScriptの導入によってWebサイトに付加される要素は何ですか？", a: "ユーザーの操作に応じた「動き」や「反応」です。" },
+            { c: "Web制作の3大技術とCMS", q: "ユーザーが入力フォームを利用する際、JavaScriptはどのような「反応」を提供できますか？", a: "入力文字数のリアルタイムカウントや、入力ミスがあった場合の即時アラート通知などです。" },
+            { c: "Web制作の3大技術とCMS", q: "JavaScriptによる「動き」がサイトのUX（ユーザー体験）に貢献する具体例を挙げてください。", a: "ボタン押下によるメニューの開閉や、画像のスライド切り替えなど、直感的で心地よい操作感を提供します。" },
+            { c: "Web制作の3大技術とCMS", q: "ブラウザの種類（Chrome, Safari等）やバージョンの違いによって生じる技術的な懸念は何ですか？", a: "HTML・CSS・JSの一部が意図通りに動作せず、表示崩れや機能不全が起きる可能性があります。" },
+            { c: "Web制作の3大技術とCMS", q: "ブラウザごとの表示の差異に対し、制作者が取るべきプロフェッショナルな配慮は何ですか？", a: "ブラウザ間の調整（検証）を徹底し、万が一動かなかった場合でも情報が欠落しない「別の見せ方」を準備することです。" },
+            { c: "Web制作の3大技術とCMS", q: "CMS（コンテンツ・マネジメント・システム）を導入する最大の目的は何ですか？", a: "専門的なコードを書かずに、管理画面から誰でも簡単にWebサイトの内容を更新・管理できるようにするためです。" },
+            { c: "Web制作の3大技術とCMS", q: "CMSの導入は、企業のマーケティング活動における「スピード」をどう変化させますか？", a: "エンジニアへの依頼を介さず担当者が即座に更新できるため、情報発信の速度と効率が劇的に向上します。" },
+            { c: "Web制作の3大技術とCMS", q: "CMSの管理画面は、どのようなインターフェースで操作するのが一般的ですか？", a: "ブラウザ経由でアクセスし、ブログや文書作成ソフトのような入力フォーム形式で操作します。" },
+            { c: "Web制作の3大技術とCMS", q: "CMSの設計において、エンジニアが考慮すべき「使う人目線」の戦略とは何ですか？", a: "「誰が」「どのくらいの頻度で」「どこを」更新するのかをあらかじめ定義し、管理画面の項目を最適化することです。" },
+            { c: "Web制作の3大技術とCMS", q: "運用ミスを防ぐためのCMS設計における「更新範囲」の制限とはどのような工夫ですか？", a: "頻繁に変える場所は編集しやすくし、逆にデザインが崩れる恐れのある場所はあえて触れないように設定することです。" },
+            { c: "Web制作の3大技術とCMS", q: "開発者がCMSを設計する際、なぜ「更新頻度」を把握する必要があるのですか？", a: "更新頻度が高い箇所を優先的に自動化・簡易化することで、運用の継続性を担保するためです。" },
+            { c: "Web制作の3大技術とCMS", q: "Web制作における「3大技術」の最終的なゴールは何ですか？", a: "3つが適切に連携し、情報が正確に伝わり、見た目が美しく、操作が心地よい「使いやすく魅力的なサイト」を実現することです。" },
+            { c: "Web制作の3大技術とCMS", q: "Webサイトを「無理なく綺麗に運用し続ける」ために最も重要な要素は何ですか？", a: "サイトを作る技術だけでなく、更新する人の利便性まで考え抜かれたCMSの設計工夫です。" },
+
+            // Category 2
+            { c: "サーバー・ドメイン・ネットワーク", q: "Webサーバーの基本的な役割を「場所」という観点で説明してください。", a: "Webサイトを構成するファイル群（HTML/CSS/画像等）を保存し、外部からの要求に応じて提供する「保管場所」です。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "ドメインとは何ですか？", a: "インターネット上の場所を特定するための「住所」に相当する文字列（example.com等）です。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "サーバーとドメインの関係を「家」に例えるとどうなりますか？", a: "サーバーが「建物（家）」そのもので、ドメインがその家へとたどり着くための「住所」です。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "Webサイトを閲覧可能にするために、ドメインとサーバーの間で行うべき設定は何ですか？", a: "住所（ドメイン）と家（サーバー）を正しく結びつける「紐付け設定」です。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "DNS（Domain Name System）は、URLを入力したブラウザに対して何を教える仕組みですか？", a: "そのURL（ドメイン）に対応するサーバーの正確な場所（IPアドレス）を教えます。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "DNSという仕組みがインターネットに不可欠な理由（なぜドメイン名だけでは不十分なのか）は何ですか？", a: "人間は言葉（ドメイン）で理解しますが、コンピュータ同士は数字（IPアドレス）でないと通信先を特定できないためです。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "IPアドレスの定義を簡潔に述べてください。", a: "インターネットに接続された機器を識別するための、数字で構成される「ネットワーク上の絶対的な住所」です。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "ブラウザ（Chrome等）がサーバーからファイルを受け取った後、画面に表示させるまでに行う工程は何ですか？", a: "ダウンロードしたコードを解析し、表示内容を組み立てる「レンダリング」という工程です。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "ブラウザの役割を「解析」というキーワードを含めて説明してください。", a: "サーバーから届いたプログラムコードを解析し、人間が理解できるビジュアルとして画面に出力することです。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "ユーザーが検索結果をクリックしてからサイトが表示されるまでの最初の通信相手は誰ですか？", a: "DNSサーバーです（サーバーの場所を特定するため）。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "メールを独自ドメインで運用したい場合、まずどこで設定を行う必要がありますか？", a: "契約しているサーバー側で、該当ドメインのメール利用設定を行う必要があります。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "パソコン上のメールソフト（Outlook等）で送受信を可能にするために必要な情報は何ですか？", a: "サーバーが発行する接続用のID、パスワード、およびホスト名（サーバー名）です。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "メールソフトに接続情報を入力する目的は何ですか？", a: "自分のパソコンと、インターネット上にあるメールサーバーを安全に接続するためです。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "どんなに小規模なWebサイト制作でも「データベース」の契約は必須ですか？", a: "いいえ、HTML/CSSファイルのみで構成される静的なサイトであれば不要です。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "一般的な「レンタルサーバー」を契約すると、どのような機能がセットで提供されますか？", a: "ファイルの保存場所（サーバー）に加え、多くの場合DNS管理やメール、データベース機能も含まれます。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "サーバーが24時間稼働し続けているのはなぜですか？", a: "世界中のユーザーが、いつでも好きな時にWebサイトへアクセスしてファイルをダウンロードできるようにするためです。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "URLの「.com」や「.jp」の部分を含む全体を何と呼びますか？", a: "ドメイン名です。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "開発者が自分のPCで作ったサイトを世界中に公開するために必要な最終工程は何ですか？", a: "作成したファイルをWebサーバーへアップロードし、外部からアクセス可能な状態にすることです。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "特定のドメイン宛に送られたメールが、正しいサーバーに届くのはなぜですか？", a: "DNSの設定によって、そのドメインのメールの配送先（サーバー）が定義されているからです。" },
+            { c: "サーバー・ドメイン・ネットワーク", q: "サーバーを「家」、ドメインを「住所」とした時、その中にあるコンテンツ（HTML等）は何に例えられますか？", a: "家の中に配置された「家具」や「内装」に例えられます。" },
+
+            // Category 3
+            { c: "開発環境とプログラミング", q: "「クライアントサイド言語」と「サーバーサイド言語」の決定的な違いは何ですか？", a: "プログラムが実行される場所が、ユーザーの「ブラウザ上」か「Webサーバー上」かという違いです。" },
+            { c: "開発環境とプログラミング", q: "HTML、CSS、JavaScriptはどちらのサイドに分類されますか？", a: "クライアントサイドです。ブラウザがこれらを読み込んで実行します。" },
+            { c: "開発環境とプログラミング", q: "PHPのようなサーバーサイド言語が、ブラウザにデータを渡す前に行う処理は何ですか？", a: "データベースから情報を取得し、条件に合わせて「動的にHTMLを生成」する処理です。" },
+            { c: "開発環境とプログラミング", q: "PHPで構築されたサイトにアクセスした際、ブラウザが直接受け取るファイル形式は何ですか？", a: "PHPそのものではなく、サーバー側での処理結果として生成された「HTML」です。" },
+            { c: "開発環境とプログラミング", q: "世界的に有名なCMS「WordPress」を構成している主なサーバーサイド言語は何ですか？", a: "PHPです。" },
+            { c: "開発環境とプログラミング", q: "データベース（DB）の役割を「情報の箱」以外の言葉で説明すると？", a: "膨大なデータを整理・蓄積し、必要な時に必要な条件で取り出せるようにするシステムです。" },
+            { c: "開発環境とプログラミング", q: "ブログで「特定のカテゴリのみを表示」する際、サーバーサイドで行われる通信手順を説明してください。", a: "サーバーがDBに「カテゴリAの記事」をリクエストし、返ってきたデータをHTMLに埋め込んで出力します。" },
+            { c: "開発環境とプログラミング", q: "ユーザーのスクロールやクリックをトリガー（きっかけ）にして動作するのは、どの言語の役割ですか？", a: "JavaScript（クライアントサイド言語）の役割です。" },
+            { c: "開発環境とプログラミング", q: "サーバーサイド言語を使わず、クライアントサイド言語だけで「フリーワード検索」を実現するのが難しい理由は何ですか？", a: "ブラウザに届いた後のファイルだけでは、サーバー上の膨大なデータを検索・抽出する処理ができないためです。" },
+            { c: "開発環境とプログラミング", q: "動的なサイト（新着順や人気順で表示が変わるサイト）において、サーバーサイド言語が担う価値は何ですか？", a: "ユーザーの要求ごとに最適な情報を組み合わせ、オーダーメイドのHTMLをその場で作り出せる点です。" },
+            { c: "開発環境とプログラミング", q: "Web制作現場で圧倒的なシェアを誇るコードエディタは何ですか？", a: "Visual Studio Code（VS Code）です。" },
+            { c: "開発環境とプログラミング", q: "初心者がVS Codeを使うべき最大のメリットは何ですか？", a: "利用者が多いため情報が豊富で、困った時に検索すれば解決策がすぐに見つかる点です。" },
+            { c: "開発環境とプログラミング", q: "FTP（File Transfer Protocol）とは、どのような「ルール」のことですか？", a: "自分のパソコン（ローカル）とサーバーの間で、ファイルを転送・通信するためのルールです。" },
+            { c: "開発環境とプログラミング", q: "FTPソフトを導入する主な目的は何ですか？", a: "サーバーにいちいちログインする手間を省き、ローカルのファイルを効率的にアップロード・ダウンロードするためです。" },
+            { c: "開発環境とプログラミング", q: "WordPress開発において「ローカル環境」を構築するのはなぜですか？", a: "本番サーバーを汚さず、自分のPC内で安全にPHPやデータベースの動作確認・制作を行うためです。" },
+            { c: "開発環境とプログラミング", q: "WordPressのローカル環境構築によく利用されるツールを2つ挙げてください。", a: "Local (Local by Flywheel) と MAMP です。" },
+            { c: "開発環境とプログラミング", q: "自分のPCを「ローカル環境」にする際、アプリケーションは何を擬似的に作り出していますか？", a: "通常はWebサーバー上にしかない「サーバー（Apache/Nginx）」や「データベース（MySQL）」の環境です。" },
+            { c: "開発環境とプログラミング", q: "ローカル環境で完成したサイトを本番公開する際、どのような作業が必要になりますか？", a: "FTP等を用いてファイルを転送するか、専用の移行プラグインでデータを本番サーバーへ移す作業が必要です。" },
+            { c: "開発環境とプログラミング", q: "PHPが「サーバー側」で動くことのメリットの1つは？", a: "データベースにある最新の情報を、ブラウザに届く前の段階で1つのHTMLにまとめ上げられることです。" },
+            { c: "開発環境とプログラミング", q: "VS Codeなどのエディタで行う「コーディング」と、FTPによる「アップロード」の関係性は？", a: "エディタは「料理（ファイル）」を作る場所、FTPは完成した料理を「お客様のテーブル（サーバー）」へ運ぶ手段です。" },
+
+            // Category 4
+            { c: "デザイン用語と制作フロー", q: "「ファーストビュー」とは、Webサイトのどの範囲を指しますか？", a: "サイトを開いた際、スクロールをせずに一番最初に目に飛び込んでくる画面領域のことです。" },
+            { c: "デザイン用語と制作フロー", q: "ファーストビューがサイトの成功（離脱率）を左右すると言われる理由は何ですか？", a: "サイトの「顔」であり、ユーザーが「自分に関係があるか」を瞬時に判断する場所だからです。" },
+            { c: "デザイン用語と制作フロー", q: "サイト訪問者が「期待した雰囲気と違う」と感じて即座に去ってしまう現象を何と呼びますか？", a: "離脱（バウンス）です。" },
+            { c: "デザイン用語と制作フロー", q: "デザイン工程の初期で作られる「ワイヤーフレーム」の目的は何ですか？", a: "色や装飾を排し、画像や情報のレイアウト、構成要素を決める「設計図」として機能させるためです。" },
+            { c: "デザイン用語と制作フロー", q: "「デザインカンプ」とは何ですか？", a: "配色やフォント、余白まで作り込んだ「最終的な完成イメージ図」です。" },
+            { c: "デザイン用語と制作フロー", q: "コーディングを行うエンジニアにとって、デザインカンプはどのような存在ですか？", a: "実装すべき数値や見た目の正解が示された、最も重要な「仕様書（ブループリント）」です。" },
+            { c: "デザイン用語と制作フロー", q: "Web制作の標準的なフローにおいて、「ワイヤーフレーム」「コーディング」「デザインカンプ」を正しい順に並べてください。", a: "1.ワイヤーフレーム → 2.デザインカンプ → 3.コーディング の順です。" },
+            { c: "デザイン用語と制作フロー", q: "制作フローでワイヤーフレームを飛ばしてデザインカンプを作ると、どのようなリスクが生じますか？", a: "後から「情報の過不足」や「構成のミス」が発覚し、大幅な作り直し（手戻り）が発生するリスクがあります。" },
+            { c: "デザイン用語と制作フロー", q: "「レスポンシブデザイン」とは、どのような設計手法ですか？", a: "閲覧するデバイス（PC、スマホ等）の画面幅に応じて、CSSでレイアウトを最適化させる手法です。" },
+            { c: "デザイン用語と制作フロー", q: "レスポンシブ対応を行う際、具体的にどのような技術を用いて画面幅を検知しますか？", a: "CSSの「メディアクエリ」という機能を利用します。" },
+            { c: "デザイン用語と制作フロー", q: "パソコンで見ると快適なボタンがスマホでは押しづらい場合、レスポンシブデザインでは何を調整しますか？", a: "CSSを調整し、スマホ環境でのみボタンの大きさやタップしやすい余白を確保します。" },
+            { c: "デザイン用語と制作フロー", q: "デバイスごとに別々のHTMLファイルを用意する手法とレスポンシブデザインの大きな違いは何ですか？", a: "レスポンシブは「1つのHTML」をCSSで変化させるため、コンテンツ管理が非常に効率的です。" },
+            { c: "デザイン用語と制作フロー", q: "「モバイルファースト」という考え方が現代の主流になった背景は何ですか？", a: "ジャンルによってはアクセス者の8割以上がスマホユーザーであり、スマホでの体験を最優先すべきだからです。" },
+            { c: "デザイン用語と制作フロー", q: "モバイルファーストでデザインを進める際の具体的な手順は？", a: "制限の多いスマホ版のデザインから固め、その後にPC版へと要素を拡張・調整していきます。" },
+            { c: "デザイン用語と制作フロー", q: "「トンマナ（トーン＆マナー）」とは、デザインにおける何を指す言葉ですか？", a: "色、フォント、写真の雰囲気など、サイト全体を通じて保たれる「一貫性」や「ルール」のことです。" },
+            { c: "デザイン用語と制作フロー", q: "トンマナを厳密に管理することで、サイト訪問者にどのような印象を与えられますか？", a: "視覚的な統一感により、ブランドとしての「信頼感」や「世界観」を強く印象づけられます。" },
+            { c: "デザイン用語と制作フロー", q: "スタイリッシュで誠実なイメージのサイトを作りたい場合、トンマナとして重視すべき点は？", a: "イメージに合致したフォントの選定や、彩度を抑えた配色など、一貫したルールの遵守です。" },
+            { c: "デザイン用語と制作フロー", q: "Webサイトにおける「要素（コンポーネント）」とは具体的に何を指しますか？", a: "ボタン、テキストボックス、ロゴ、ナビゲーションメニューなどの各パーツです。" },
+            { c: "デザイン用語と制作フロー", q: "フォント（書体）の選定がWebサイトに与える影響を説明してください。", a: "サイトの「声色」のような役割を果たし、柔らかさ、厳格さ、親しみやすさなどの印象を大きく左右します。" },
+            { c: "デザイン用語と制作フロー", q: "ユーザーが次に何をすべきか迷わないようにするためのデザインの配慮は何ですか？", a: "CTAボタン（行動喚起）の色やサイズを際立たせるなど、視覚的な強弱をつける設計です。" },
+
+            // Category 5
+            { c: "SEO・マーケティング・解析", q: "SEO（検索エンジン最適化）対策の定義を簡潔に述べてください。", a: "特定のキーワードで検索された際、自サイトが上位に表示されるよう構造やコンテンツを改善することです。" },
+            { c: "SEO・マーケティング・解析", q: "Googleの「クローラー」とは何ですか？", a: "インターネット上を巡回し、Webサイトの情報を自動で収集して回るロボットのことです。" },
+            { c: "SEO・マーケティング・解析", q: "「インデックス」とはどのような状態を指しますか？", a: "クローラーが収集したデータが、Googleのデータベースに正式に登録（格納）された状態です。" },
+            { c: "SEO・マーケティング・解析", q: "Googleのアルゴリズムが検索順位を決める際、重視する「3つの柱」は何ですか？", a: "サイト全体の構造、HTMLの正確な記述、そしてコンテンツ（中身）の質です。" },
+            { c: "SEO・マーケティング・解析", q: "SEO対策において、サイトを公開した直後に開発者が行うべき「申請」は何ですか？", a: "「インデックスリクエスト」を送り、クローラーに新サイト（URL）の存在を知らせることです。" },
+            { c: "SEO・マーケティング・解析", q: "Webサイトの最終目標である「CV（コンバージョン）」とは、具体的にどのような行動ですか？", a: "お問い合わせ、資料請求、商品購入など、そのサイトが目的としている成果地点のことです。" },
+            { c: "SEO・マーケティング・解析", q: "「CVR（コンバージョンレート）」を算出する式は？", a: "CV数 ÷ サイト訪問者数（セッション数） × 100 です。" },
+            { c: "SEO・マーケティング・解析", q: "ユーザーに次のアクションを促すボタンやリンクを、マーケティング用語で何と呼びますか？", a: "CTA（コール・トゥ・アクション：行動喚起）です。" },
+            { c: "SEO・マーケティング・解析", q: "Webサイトのページが表示された「のべ回数」を指す指標は何ですか？", a: "PV（ページビュー）です。" },
+            { c: "SEO・マーケティング・解析", q: "サイトを訪れた「重複しない個人の数」を指す指標は何ですか？", a: "UU（ユニークユーザー）です。" },
+            { c: "SEO・マーケティング・解析", q: "同一人物が期間内に同じサイトを10回閲覧した場合、UUとPVはそれぞれいくつになりますか？", a: "UUは「1」、PVは「10」になります。" },
+            { c: "SEO・マーケティング・解析", q: "「Google Analytics」の役割を店舗に例えて説明してください。", a: "「店内の監視カメラ」です。入店した客がどの棚を見て、どこで立ち止まり、何を買ったかを分析します。" },
+            { c: "SEO・マーケティング・解析", q: "「Google Search Console」の役割を店舗に例えて説明してください。", a: "「店外の地図や看板の調査」です。地図アプリでどう載っているか、看板を見て何人が入店したかを分析します。" },
+            { c: "SEO・マーケティング・解析", q: "ユーザーが「どのような検索キーワード」でサイトに流入したかを知るには、どちらのツールを使いますか？", a: "Google Search Console です。" },
+            { c: "SEO・マーケティング・解析", q: "特定のページが何回見られ、どのページで多くの人が離脱したかを知るには、どちらのツールを使いますか？", a: "Google Analytics です。" },
+            { c: "SEO・マーケティング・解析", q: "解析ツールによってユーザーの動きを「可視化」することの最大のメリットは何ですか？", a: "勘に頼らず、数値データに基づいてサイトの課題（弱点）を特定し、改善につなげられることです。" },
+            { c: "SEO・マーケティング・解析", q: "Google Search Consoleを使うことで得られる、検索エンジン側からの視点とは？", a: "検索結果での表示回数、平均順位、クリック率など、「サイトに来る前のユーザー接点」のデータです。" },
+            { c: "SEO・マーケティング・解析", q: "CVRを向上させるために、デザイン面で行う一般的なマーケティング施策は？", a: "CTAボタンの配置場所や色、文言をユーザーの心理に合わせて最適化することです。" },
+            { c: "SEO・マーケティング・解析", q: "クローラーが情報を収集しやすい「クローラビリティ」の高いサイトにするには、何が重要ですか？", a: "リンク構造を整理し、意味が正しく伝わる適切なHTMLタグ（見出しタグ等）で記述することです。" },
+            { c: "SEO・マーケティング・解析", q: "Web解析における「流入元（チャネル）」とは何のことですか？", a: "ユーザーが検索エンジン、SNS、広告、他サイトのリンクなど、「どこを経由して」サイトに来たかという経路のことです。" }
+        ];
+
+        let filteredCards = [...cardData];
+        let currentIndex = 0;
+        let currentCategory = "すべて";
+        let masteredIds = new Set(); // QのテキストをIDとして簡易保存
+
+        // DOM Elements
+        const mainCard = document.getElementById('main-card');
+        const cardTrigger = document.getElementById('card-trigger');
+        const qEl = document.getElementById('card-question');
+        const aEl = document.getElementById('card-answer');
+        const cEl = document.getElementById('card-category');
+        const progressText = document.getElementById('progress-text');
+        const progressBar = document.getElementById('progress-bar');
+        const categoriesContainer = document.getElementById('categories');
+        const masterBtn = document.getElementById('master-btn');
+        const masterIcon = document.getElementById('master-icon');
+        const masterText = document.getElementById('master-text');
+        const completionView = document.getElementById('completion-view');
+
+        // Init
+        window.onload = () => {
+            initCategories();
+            updateDisplay();
+        };
+
+        function initCategories() {
+            const cats = ["すべて", ...new Set(cardData.map(c => c.c))];
+            categoriesContainer.innerHTML = '';
+            cats.forEach(cat => {
+                const btn = document.createElement('button');
+                btn.className = `category-pill px-4 py-1.5 rounded-full text-sm font-medium border border-slate-200 bg-white text-slate-600 hover:border-blue-400 ${cat === currentCategory ? 'active' : ''}`;
+                btn.textContent = cat;
+                btn.onclick = () => filterCategory(cat);
+                categoriesContainer.appendChild(btn);
+            });
+        }
+
+        function filterCategory(cat) {
+            currentCategory = cat;
+            currentIndex = 0;
+            if (cat === "すべて") {
+                filteredCards = [...cardData];
+            } else {
+                filteredCards = cardData.filter(c => c.c === cat);
+            }
+            
+            initCategories();
+            mainCard.classList.remove('card-flipped');
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            // 現在のカテゴリーで未習得のカードを探す
+            const unmastered = filteredCards.filter(c => !masteredIds.has(c.q));
+            
+            if (unmastered.length === 0) {
+                completionView.classList.remove('hidden');
+                mainCard.classList.add('invisible');
+            } else {
+                completionView.classList.add('hidden');
+                mainCard.classList.remove('invisible');
+                
+                // currentIndexが範囲外なら調整
+                if (currentIndex >= unmastered.length) currentIndex = unmastered.length - 1;
+                if (currentIndex < 0) currentIndex = 0;
+
+                const card = unmastered[currentIndex];
+                qEl.textContent = card.q;
+                aEl.textContent = card.a;
+                cEl.textContent = card.c;
+
+                // Stats
+                const totalInCat = filteredCards.length;
+                const masteredInCat = filteredCards.filter(c => masteredIds.has(c.q)).length;
+                progressText.textContent = `${masteredInCat} / ${totalInCat}`;
+                progressBar.style.width = `${(masteredInCat / totalInCat) * 100}%`;
+            }
+        }
+
+        // Click to flip
+        cardTrigger.onclick = (e) => {
+            if (completionView.classList.contains('hidden')) {
+                mainCard.classList.toggle('card-flipped');
+            }
+        };
+
+        function nextCard() {
+            const unmastered = filteredCards.filter(c => !masteredIds.has(c.q));
+            if (unmastered.length <= 1) return;
+            
+            mainCard.classList.remove('card-flipped');
+            setTimeout(() => {
+                currentIndex = (currentIndex + 1) % unmastered.length;
+                updateDisplay();
+            }, 150);
+        }
+
+        function prevCard() {
+            const unmastered = filteredCards.filter(c => !masteredIds.has(c.q));
+            if (unmastered.length <= 1) return;
+
+            mainCard.classList.remove('card-flipped');
+            setTimeout(() => {
+                currentIndex = (currentIndex - 1 + unmastered.length) % unmastered.length;
+                updateDisplay();
+            }, 150);
+        }
+
+        function toggleMastered() {
+            const unmastered = filteredCards.filter(c => !masteredIds.has(c.q));
+            if (unmastered.length === 0) return;
+
+            const currentCard = unmastered[currentIndex];
+            masteredIds.add(currentCard.q);
+            
+            // アニメーション演出
+            masterBtn.classList.add('scale-110', 'bg-emerald-500', 'text-white');
+            setTimeout(() => {
+                masterBtn.classList.remove('scale-110', 'bg-emerald-500', 'text-white');
+                mainCard.classList.remove('card-flipped');
+                setTimeout(() => {
+                    updateDisplay();
+                }, 200);
+            }, 300);
+        }
+
+        function shuffleCards() {
+            // 配列をシャッフル（Fisher-Yates）
+            for (let i = cardData.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cardData[i], cardData[j]] = [cardData[j], cardData[i]];
+            }
+            filterCategory(currentCategory);
+        }
+
+        function resetProgress() {
+            if (confirm("すべての学習記録をリセットしますか？")) {
+                masteredIds.clear();
+                filterCategory(currentCategory);
+            }
+        }
+
+        function resetCategoryProgress() {
+            filteredCards.forEach(c => masteredIds.delete(c.q));
+            updateDisplay();
+        }
+
+        // キーボード操作
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'Enter') {
+                mainCard.classList.toggle('card-flipped');
+            } else if (e.code === 'ArrowRight') {
+                nextCard();
+            } else if (e.code === 'ArrowLeft') {
+                prevCard();
+            } else if (e.code === 'KeyM') {
+                toggleMastered();
+            }
+        });
+    </script>
+</body>
+</html>
